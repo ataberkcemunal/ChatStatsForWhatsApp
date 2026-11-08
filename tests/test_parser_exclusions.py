@@ -263,7 +263,7 @@ class SenderExclusionTests(unittest.TestCase):
             text = (root / 'r.md').read_text(encoding='utf-8')
         # The phrase list is split by length; the parts of a whole phrase are not shown.
         self.assertIn('### En sık ifadeler\n\n'
-                      '| 3 kelime | Mesaj |\n|---|---:|\n| kanka naber tamam | 20 |\n| hocam selam tamam | 20 |\n\nSayılar', text)
+                      '| 3 kelime | Mesaj |\n|---|---:|\n| hocam selam tamam | 20 |\n| kanka naber tamam | 20 |\n\nSayılar', text)
         section = text[text.index('## İmzalar'):]
         self.assertIn('### Ayşe\n', section)
         # Shares of written messages; nobody else uses them, so the ratio reads "yalnız o".
@@ -356,6 +356,9 @@ class SenderExclusionTests(unittest.TestCase):
             # The same build with any verb: "-se" then "-sin" of one verb is not a question.
             'kim gelirse gelsin': (0, 0), 'ne derse desin': (0, 0), 'nereye giderse gitsin': (0, 0),
             'ne yaparsa yapsın bana ne': (0, 0), 'kim geliyor yarın': (1, 0),
+            # "ne" asks when a verb said to someone, "oldu" or "zaman" follows; "ne güzel" does not ask.
+            'ne yapıyorsun': (1, 0), 'ne dedin': (1, 0), 'ne yapalım akşam': (1, 0), 'ne oldu': (1, 0),
+            'ne zaman geliyor': (1, 0), 'ne güzel': (0, 0), 'ne kadar iyi': (0, 0),
             'x.com/?a=1': (0, 0),
             'neredeyse bitti mi': (1, 0),
             'sksksk': (0, 1),
@@ -527,6 +530,28 @@ class SenderExclusionTests(unittest.TestCase):
         words = Counter({'ohohoho': 5, 'ohohoh': 4, 'hohoho': 2, 'hahaha': 3, 'hahahaha': 1, 'asjdkasjd': 2})
         self.assertEqual(laughter_map(words), {'ohohoho': 'ohohoho', 'ohohoh': 'ohohoho', 'hohoho': 'ohohoho',
                                                'hahaha': 'hahaha', 'hahahaha': 'hahaha'})
+
+    def test_unknown_placeholders_are_media(self):
+        cases = {
+            # text: (written, media, other media, words)
+            '\u200eetkinlik dahil edilmedi': (0, 1, 1, []),
+            'harika \u200eetkinlik dahil edilmedi': (1, 1, 1, ['harika']),
+            # Typed, not marked: a sentence.
+            'adam işten çıkarıldı': (1, 0, 0, ['adam', 'işten', 'çıkarıldı']),
+            # A known kind keeps its own column.
+            '\u200egörüntü dahil edilmedi': (0, 1, 0, []),
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                stats = get_message_stats(text)
+                self.assertEqual((stats['has_text'], stats['media'], stats['other_media'], stats['words']), expected)
+        df = self.parse('[1.10.2026 10:00:00] Ayşe: \u200eetkinlik dahil edilmedi\n'
+                        '[1.10.2026 10:01:00] Bora: selam\n')
+        with tempfile.TemporaryDirectory() as directory, patch('ChatStatsForWhatsApp.HTML'):
+            root = Path(directory)
+            compute_stats(df, output_file=root / 'r.pdf', markdown_output=root / 'r.md')
+            text = (root / 'r.md').read_text(encoding='utf-8')
+        self.assertIn('**Paylaşımlar**\n\n| Kişi | Toplam | Diğer |', text)
 
     def test_link_sites(self):
         cases = {

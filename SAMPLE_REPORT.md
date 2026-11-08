@@ -103,47 +103,47 @@ Emoji: emoji içeren yazılı mesaj sayısı; bir mesajdaki emojiler kaç tane o
 
 | Kelime | Mesaj |
 |---|---:|
-| merhaba | 3 |
-| arkadaşlar | 3 |
-| yarın | 3 |
-| buluşalım | 3 |
 | akşam | 3 |
-| notlar | 2 |
+| arkadaşlar | 3 |
+| buluşalım | 3 |
+| merhaba | 3 |
+| yarın | 3 |
 | faydalı | 2 |
-| harika | 2 |
 | görüşürüz | 2 |
-| yeniden | 2 |
 | haftaya | 2 |
+| harika | 2 |
+| notlar | 2 |
 | okuyalım | 2 |
-| konuşmalar | 1 |
-| kurgudur | 1 |
+| yeniden | 2 |
+| adresine | 1 |
+| akşamlar | 1 |
+| bakalım | 1 |
+| bence | 1 |
+| birinci | 1 |
+| bölümde | 1 |
 | bütün | 1 |
 | dosyadaki | 1 |
-| roman | 1 |
-| öykü | 1 |
-| bence | 1 |
-| öyküler | 1 |
-| kısa | 1 |
-| bakalım | 1 |
-| adresine | 1 |
 | getirelim | 1 |
-| kitapları | 1 |
-| karakterleri | 1 |
-| bölümde | 1 |
-| sonunu | 1 |
-| notlarını | 1 |
-| tartışacağız | 1 |
-| birinci | 1 |
-| ikinci | 1 |
-| konuşacağız | 1 |
-| toplantı | 1 |
-| öykünün | 1 |
-| paylaşıyorum | 1 |
-| akşamlar | 1 |
 | hangi | 1 |
+| ikinci | 1 |
+| karakterleri | 1 |
 | kitabı | 1 |
-| uygunum | 1 |
+| kitapları | 1 |
+| konuşacağız | 1 |
+| konuşmalar | 1 |
+| kurgudur | 1 |
+| kısa | 1 |
+| notlarını | 1 |
+| paylaşıyorum | 1 |
+| roman | 1 |
+| sonunu | 1 |
+| tartışacağız | 1 |
 | teşekkürler | 1 |
+| toplantı | 1 |
+| uygunum | 1 |
+| öykü | 1 |
+| öyküler | 1 |
+| öykünün | 1 |
 
 
 ### En sık ifadeler
@@ -168,21 +168,21 @@ Sayılar, kelimenin ya da ifadenin geçtiği mesaj sayısıdır; bir mesajdaki t
 
 | Kelime | Mesaj |
 |---|---:|
-| konuşmalar | 1 |
-| kurgudur | 1 |
+| akşam | 1 |
+| arkadaşlar | 1 |
+| buluşalım | 1 |
 | bütün | 1 |
 | dosyadaki | 1 |
-| merhaba | 1 |
-| arkadaşlar | 1 |
-| roman | 1 |
-| öykü | 1 |
-| yarın | 1 |
-| buluşalım | 1 |
-| akşam | 1 |
-| notlar | 1 |
 | faydalı | 1 |
-| harika | 1 |
 | görüşürüz | 1 |
+| haftaya | 1 |
+| harika | 1 |
+| konuşmalar | 1 |
+| kurgudur | 1 |
+| merhaba | 1 |
+| notlar | 1 |
+| roman | 1 |
+| yarın | 1 |
 
 | İfade | Mesaj |
 |---|---:|
@@ -196,26 +196,26 @@ Sayılar, kelimenin ya da ifadenin geçtiği mesaj sayısıdır; bir mesajdaki t
 
 | Kelime | Mesaj |
 |---|---:|
-| bence | 1 |
-| okuyalım | 1 |
-| öyküler | 1 |
-| kısa | 1 |
-| bakalım | 1 |
 | adresine | 1 |
-| yarın | 1 |
-| getirelim | 1 |
-| kitapları | 1 |
-| buluşalım | 1 |
 | akşam | 1 |
-| karakterleri | 1 |
+| akşamlar | 1 |
+| arkadaşlar | 1 |
+| bakalım | 1 |
+| bence | 1 |
+| birinci | 1 |
+| buluşalım | 1 |
 | bölümde | 1 |
-| sonunu | 1 |
-| notlarını | 1 |
+| getirelim | 1 |
+| görüşürüz | 1 |
+| haftaya | 1 |
+| ikinci | 1 |
+| karakterleri | 1 |
+| kitapları | 1 |
 
 | İfade | Mesaj |
 |---|---:|
-| yarın akşam buluşalım | 1 |
 | merhaba arkadaşlar | 1 |
+| yarın akşam buluşalım | 1 |
 
 
 ### Deniz
@@ -224,19 +224,19 @@ Sayılar, kelimenin ya da ifadenin geçtiği mesaj sayısıdır; bir mesajdaki t
 
 | Kelime | Mesaj |
 |---|---:|
-| hangi | 1 |
-| merhaba | 1 |
-| kitabı | 1 |
-| okuyalım | 1 |
+| akşam | 1 |
 | arkadaşlar | 1 |
+| buluşalım | 1 |
+| faydalı | 1 |
+| hangi | 1 |
+| harika | 1 |
+| kitabı | 1 |
+| merhaba | 1 |
+| notlar | 1 |
+| okuyalım | 1 |
+| teşekkürler | 1 |
 | uygunum | 1 |
 | yarın | 1 |
-| buluşalım | 1 |
-| akşam | 1 |
-| notlar | 1 |
-| teşekkürler | 1 |
-| faydalı | 1 |
-| harika | 1 |
 
 | İfade | Mesaj |
 |---|---:|

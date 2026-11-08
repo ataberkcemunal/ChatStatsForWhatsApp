@@ -136,7 +136,7 @@ class SharedCopyTests(unittest.TestCase):
                 with self.subTest(project=other.name, file=name):
                     self.assertEqual(
                         (PROJECT / name).read_bytes(), (other / name).read_bytes(),
-                        'Run Tools/sync_shared.sh in the parent folder after editing a shared file.',
+                        'Run tools/sync_shared.sh in the parent folder after editing a shared file.',
                     )
 
 

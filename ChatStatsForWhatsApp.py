@@ -46,6 +46,10 @@ MEDIA_PATTERNS = [
     "kişi kartı dahil edilmedi",
 ]
 MEDIA_PATTERNS_LOWER = [turkish_lower(pattern) for pattern in MEDIA_PATTERNS]
+# Any other placeholder WhatsApp writes for something left out of the export: a few marked
+# (U+200E) words ending in "dahil edilmedi" or "çıkarıldı". Without the mark it is a sentence
+# someone typed ("işten çıkarıldı").
+OTHER_MEDIA_REGEX = re.compile(r"\u200e[^\u200e\n]{1,40}?\s(?:dahil edilmedi|çıkarıldı)", re.IGNORECASE)
 MEDIA_TYPE_PATTERNS = {
     "Stickers": ("çıkartma dahil edilmedi",),
     "Images": ("görüntü dahil edilmedi",),
@@ -238,6 +242,11 @@ def clean_media_placeholders(text):
     # Identify if it's a poll using the helper
     is_system_poll = is_poll(text)
 
+    # A placeholder of a kind not listed above is not written text either; the known
+    # kinds are cut below, where a document's file name goes with its placeholder.
+    if not has_media_placeholder(clean_message_lower(text)):
+        text = OTHER_MEDIA_REGEX.sub(" ", text)
+
     # Remove markers
     res = text.replace("\u200e", "").replace("\u200f", "")
 
@@ -323,6 +332,9 @@ QUESTION_REGEX = re.compile(
     rf"(?<!\w)m{_V}{_QUESTION_SUFFIX}?(?!\w)|(?<=\w)m{_V}{_QUESTION_SUFFIX}(?!\w)"
     r"|(?<!\w)(?:nas[ıi]l(?!sa(?!\w))\w*|neden|niye|ni[çc]in|ka[çc](?:ta|tan|[ıi]|[ıi]nc[ıi])?|hangi\w*"
     r"|nere\w*|nerde\w*|nerden\w*|kim(?:in|e|den|le|ler|sin|di|mi[şs])?)(?!\w)"
+    # "ne" before "zaman", "oldu" or a verb said to someone or with "we" (yapıyorsun, dedin,
+    # yapalım, yapsak) asks something; before anything else ("ne güzel") it may not.
+    r"|(?<!\w)ne\s+(?:zaman|ol(?:du|muş|acak)|\w+(?:s[ıiuü]n(?:[ıiuü]z)?|[dt][ıiuü]n(?:[ıiuü]z)?|[ae]l[ıi]m|s[ae]k))(?!\w)"
 )
 # "ne" counts only as a whole message (ne, neee), since inside a sentence it is often not a question.
 ONLY_NE_REGEX = re.compile(r"n+e+[\s!.]*")
@@ -379,6 +391,7 @@ def get_message_stats(text, kind=whatsapp_chat.MESSAGE):
     # Links are shared, not typed: they count as links, not as letters or words.
     typed = " ".join(strip_links(written).split())
     links = shared_links(text)
+    other_media = int(not has_media_placeholder(cleaned_text) and bool(OTHER_MEDIA_REGEX.search(text)))
 
     # Only what the person wrote counts: media placeholders, poll syntax and
     # call status text are not letters someone typed.
@@ -393,7 +406,8 @@ def get_message_stats(text, kind=whatsapp_chat.MESSAGE):
         "tags": tagged_names(text),
         "emojis": emojis,
         "emoji_count": len(emojis),
-        "media": 1 if has_media_placeholder(cleaned_text) else 0,
+        "media": 1 if has_media_placeholder(cleaned_text) or other_media else 0,
+        "other_media": other_media,
         **style_flags(typed),
     }
 
@@ -735,8 +749,10 @@ def ranked_cells(counter, size):
 
 
 def _top(counter, limit):
+    # Most first; equal counts in alphabetical order, so the report is the same on every run.
+    ranked = sorted(counter.items(), key=lambda item: (-item[1], item[0]))[:limit]
     return [[" ".join(item) if isinstance(item, tuple) else item, report_style.number(count)]
-            for item, count in counter.most_common(limit)]
+            for item, count in ranked]
 
 
 def distinctive_words(word_counts, user, limit=TOP_DISTINCTIVE, prior=None):
@@ -964,6 +980,8 @@ def compute_stats(
                for key, label in MEDIA_LABELS.items()},
             "Anket": int(stats_by_user[user]["Polls"]),
             "Link": int(stats_by_user[user]["Links"]),
+            # Placeholders of a kind the report does not know yet.
+            "Diğer": int(user_messages(user)["other_media"].sum()),
         }
     kind_totals = Counter()
     for counts in shares.values():

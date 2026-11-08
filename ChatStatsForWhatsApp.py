@@ -463,6 +463,7 @@ def laughter_map(words):
 
 
 MIN_PHRASE_MESSAGES = 3  # fewer could be chance
+MIN_PASTED_WORDS = 8  # a message this long, sent again word for word, was pasted
 
 
 BOT_TAGS = {name.replace(" ", "") for name in whatsapp_chat.EXCLUDED_SENDERS}
@@ -1257,7 +1258,14 @@ def compute_stats(
     vocabulary = Counter(word for found in df["phrases"] for phrase in found for word in phrase)
     vocabulary.update(word for words in df["words"] for word in words)
     spelled = laughter_map(vocabulary)
-    for user, words, found in zip(df["user"], df["words"], df["phrases"]):
+    seen_long = set()
+    for user, text, words, found in zip(df["user"], df["message"], df["words"], df["phrases"]):
+        # A long text pasted again and again (a story, a forwarded message) counts once.
+        key = " ".join(re.findall(r"\w+", turkish_lower(text)))
+        if key.count(" ") + 1 >= MIN_PASTED_WORDS:
+            if key in seen_long:
+                continue
+            seen_long.add(key)
         word_counts[user].update({spelled.get(word, word) for word in words})
         phrase_counts[user].update({tuple(spelled.get(word, word) for word in phrase) for phrase in found})
     all_words = sum(word_counts.values(), Counter())
@@ -1278,7 +1286,8 @@ def compute_stats(
                  for header, sizes in (("2 kelime", {2}), ("3 kelime", {3}),
                                        ("4+ kelime", range(4, MAX_PHRASE_WORDS + 1)))]
     if all_phrases:
-        with report.grid(3, title="En sık ifadeler"):
+        # The longest phrases get more room, so they do not wrap onto two lines.
+        with report.grid(3, title="En sık ifadeler", widths=(1, 1, 1.6)):
             for header, rows in by_length:
                 if rows:  # a length nobody repeated is left out
                     report.table([header, "Mesaj"], rows, numeric=[1])
@@ -1289,7 +1298,8 @@ def compute_stats(
         "(\"kutlu olsun\" yerine \"doğum günün kutlu olsun\"). Yalnızca \"ben de\", \"o zaman\" gibi kelimelerden "
         "ya da etiketlerden oluşanlar sayılmaz; gülmeler ifadeyi böler, virgül bölmez. Uzatılmış harfler "
         "sadeleştirilir (\"çoook iyi\": \"çok iyi\"); aynı tarzdaki gülmeler uzunluğu ne olursa olsun tek kelime sayılır "
-        "(\"ohohoh\", \"ohohoho\").",
+        "(\"ohohoh\", \"ohohoho\"). Aynen tekrar gönderilen uzun mesajlar "
+        f"({MIN_PASTED_WORDS}+ kelime, örneğin kopyalanan bir hikâye) kelime ve ifadelerde bir kez sayılır.",
         "note",
     )
 

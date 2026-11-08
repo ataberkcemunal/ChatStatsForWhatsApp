@@ -553,6 +553,17 @@ class SenderExclusionTests(unittest.TestCase):
             text = (root / 'r.md').read_text(encoding='utf-8')
         self.assertIn('**Paylaşımlar**\n\n| Kişi | Toplam | Diğer |', text)
 
+    def test_pasted_long_text_counts_once(self):
+        story = 'kral dondurucu bir kış günü gecenin bir yarısı saray bahçesinde yürüyordu'
+        df = self.parse(''.join(f'[1.10.2026 10:{i:02d}:00] Ayşe: {story}\n' for i in range(5)))
+        with tempfile.TemporaryDirectory() as directory, patch('ChatStatsForWhatsApp.HTML'):
+            root = Path(directory)
+            compute_stats(df, output_file=root / 'r.pdf', markdown_output=root / 'r.md')
+            text = (root / 'r.md').read_text(encoding='utf-8')
+        # Five copies of one long message count once, so the story is no phrase (3+ messages).
+        self.assertIn('| kral | 1 |', text)
+        self.assertNotIn('dondurucu bir kış', text.split('### En sık ifadeler')[-1].split('Sayılar')[0])
+
     def test_link_sites(self):
         cases = {
             'https://www.youtube.com/watch?v=1 ve https://youtu.be/2': ['YouTube', 'YouTube'],

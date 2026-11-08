@@ -271,10 +271,11 @@ class Report:
 
         return _Together()
 
-    def grid(self, columns, title=None):
+    def grid(self, columns, title=None, widths=None):
         """Lay the tables added inside ``with report.grid(n):`` side by side in the PDF.
 
         With a ``title``, the heading and the tables stay together on one page.
+        ``widths`` gives the columns' shares of the width (``(1, 1, 1.6)``); equal by default.
         """
         report = self
 
@@ -283,7 +284,9 @@ class Report:
                 if title:
                     report._html.append(f'<div class="block"><h3>{escape(title)}</h3>')
                     report._md.append(f"\n### {md_text(title)}\n\n")
-                report._html.append(f'<div class="grid cols-{columns}">')
+                style = (' style="grid-template-columns: ' + " ".join(f"{w}fr" for w in widths) + '"'
+                         if widths else "")
+                report._html.append(f'<div class="grid cols-{columns}"{style}>')
 
             def __exit__(self, *exc):
                 report._html.append("</div></div>" if title else "</div>")

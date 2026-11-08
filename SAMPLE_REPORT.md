@@ -156,7 +156,7 @@ Emoji: emoji içeren yazılı mesaj sayısı; bir mesajdaki emojiler kaç tane o
 |---|---:|
 | yarın akşam buluşalım | 3 |
 
-Sayılar, kelimenin ya da ifadenin geçtiği mesaj sayısıdır; bir mesajdaki tekrarlar bir kez sayılır. İfadeler bir cümle içinde kalan, en az 3 mesajda geçen 2–6 kelimelik kalıplardır; daha uzun bir kalıbın parçası olarak geçenler yalnızca o kalıpla gösterilir ("kutlu olsun" yerine "doğum günün kutlu olsun"). Yalnızca "ben de", "o zaman" gibi kelimelerden ya da etiketlerden oluşanlar sayılmaz; gülmeler ifadeyi böler, virgül bölmez. Uzatılmış harfler sadeleştirilir ("çoook iyi": "çok iyi"); aynı tarzdaki gülmeler uzunluğu ne olursa olsun tek kelime sayılır ("ohohoh", "ohohoho").
+Sayılar, kelimenin ya da ifadenin geçtiği mesaj sayısıdır; bir mesajdaki tekrarlar bir kez sayılır. İfadeler bir cümle içinde kalan, en az 3 mesajda geçen 2–6 kelimelik kalıplardır; daha uzun bir kalıbın parçası olarak geçenler yalnızca o kalıpla gösterilir ("kutlu olsun" yerine "doğum günün kutlu olsun"). Yalnızca "ben de", "o zaman" gibi kelimelerden ya da etiketlerden oluşanlar sayılmaz; gülmeler ifadeyi böler, virgül bölmez. Uzatılmış harfler sadeleştirilir ("çoook iyi": "çok iyi"); aynı tarzdaki gülmeler uzunluğu ne olursa olsun tek kelime sayılır ("ohohoh", "ohohoho"). Aynen tekrar gönderilen uzun mesajlar (8+ kelime, örneğin kopyalanan bir hikâye) kelime ve ifadelerde bir kez sayılır.
 
 
 ## Kişi bazında kelimeler

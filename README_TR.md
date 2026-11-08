@@ -79,7 +79,7 @@ Tarihten sonra virgül ve saniyesiz saat (`[1.10.2026, 10:30]`) de kabul edilir.
 | `--end-date`, `-e` | Yalnızca bu ana kadarki kayıtlar (o an dahil). Saatsiz tarih o günün tamamını kapsar | tüm sohbet |
 | `--chat-type` | `auto`, `group` veya `direct` | `auto` |
 | `--conversation-gap` | Kaç saatlik sessizlikten sonraki kaydın yeni sohbet başlatacağı (ör. `0.5`) | `1` |
-| `--min-messages N` | Yalnızca dönemde (tarih filtresinden sonra) en az N kaydı olan kişileri dahil et; diğerleri kişiler tablosunun altında yazılır | `1` (herkes) |
+| `--min-messages N` | Yalnızca dönemde (tarih filtresinden sonra) en az N kaydı olan kişileri dahil et; diğerleri mesaj sayılarıyla kişiler tablosunun altında yazılır | `1` (herkes) |
 | `--output`, `-o` | PDF yolu | `chat_stats.pdf` |
 | `--markdown-output` | Raporu Markdown olarak da yaz (grafikler PDF'te kalır) | kapalı |
 | `--help` | Tüm seçenekleri göster | |
@@ -143,6 +143,7 @@ Arama tablosu farklıdır: birebir sohbette cevaplanan ve cevapsız aramalar, gr
 
 ### Filtrelenenler
 
+- Aynı kişinin ad biçimleri birlikte sayılır: WhatsApp'ın rehberde olmayan adların başına koyduğu “~” ve sondaki parantez içi not (“Eren (Almanya)”) atılır.
 - **“Siz”** veya **“Meta AI”** tarafından gönderilen kayıtlar; “Siz” olarak yazılan aramalar hariç (bkz. Arama). Başkalarının mesajlarında bu adların geçmesi sorun değildir; o mesajlar korunur.
 - Tanınan grup ve sistem bildirimleri (adı tam olarak WhatsApp, Grup Bildirimi gibi olan gönderenler; "Grup Lideri Ali" bir kişidir), boş kayıtlar ve göndereni olmayan zaman damgalı satırlar. “Düzenlendi” işaretleri metinden temizlenir.
 - Adlardaki görünmez biçimlendirme karakterleri. Bölünmez boşluk, çift boşluk ya da farklı kodlanmış harflerle yazılan ad aynı ad sayılır.

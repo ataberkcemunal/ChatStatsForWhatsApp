@@ -116,6 +116,14 @@ def clean_sender(sender: str) -> str:
     return " ".join(name.split())
 
 
+def person_name(sender: str) -> str:
+    """One name per person: WhatsApp's "~" before a name not in the contacts and a note in
+    brackets at the end, as in "Eren (Almanya)", are dropped, so the variants count together."""
+    name = re.sub(r"^~\s*", "", sender)
+    name = re.sub(r"\s*\([^()]*\)$", "", name)
+    return name or sender
+
+
 def is_excluded_sender(sender: str) -> bool:
     return turkish_lower(clean_sender(sender)).replace("ı", "i") in EXCLUDED_SENDERS
 
@@ -244,7 +252,8 @@ def read_chat(path) -> Chat:
         if kind not in (SYSTEM, EXCLUDED):
             records.append(Record(timestamp, sender, text, kind))
     # Some exports attribute notices to the group's own name.
-    records = [record for record in records if record.sender not in group_names]
+    records = [replace(record, sender=person_name(record.sender))
+               for record in records if record.sender not in group_names]
     me = exporter_name(records)
     if me:
         records = [replace(record, sender=me) if record.kind == CALL and turkish_lower(record.sender) == "siz"

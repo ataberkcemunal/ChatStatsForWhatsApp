@@ -526,6 +526,10 @@ class SenderExclusionTests(unittest.TestCase):
         self.assertIn('| oğlum | 3 |', text)
         self.assertIn('| oglum | 3 |', text)
 
+    def test_emojis_without_the_selector_take_their_full_form(self):
+        self.assertEqual(get_message_stats('0⃣ ❤ ❤️ \U0001f44d\U0001f3ff')['emojis'],
+                         ['0️⃣', '❤️', '❤️', '\U0001f44d\U0001f3ff'])
+
     def test_laughs_of_one_style_are_one_word(self):
         words = Counter({'ohohoho': 5, 'ohohoh': 4, 'hohoho': 2, 'hahaha': 3, 'hahahaha': 1, 'asjdkasjd': 2})
         self.assertEqual(laughter_map(words), {'ohohoho': 'ohohoho', 'ohohoh': 'ohohoho', 'hohoho': 'ohohoho',
@@ -819,8 +823,8 @@ class SenderExclusionTests(unittest.TestCase):
                 encoding='utf-8',
             )
             cases = [
-                (['--min-messages', '3'], 0, ['Ayşe'], ['Bora']),
-                (['--min-messages', '2', '--start-date', '02.10.2026'], 0, ['Ayşe', 'Bora'], []),
+                (['--min-messages', '3'], 0, ['Ayşe'], {'Bora': 2}),
+                (['--min-messages', '2', '--start-date', '02.10.2026'], 0, ['Ayşe', 'Bora'], {}),
                 (['--min-messages', '3', '--start-date', '02.10.2026'], 1, None, None),
                 (['--min-messages', '0'], 2, None, None),
             ]
@@ -844,9 +848,9 @@ class SenderExclusionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch('ChatStatsForWhatsApp.HTML'):
             root = Path(directory)
             compute_stats(df, output_file=root / 'r.pdf', markdown_output=root / 'r.md',
-                          min_messages=2000, excluded_senders=['Bora', 'Can'])
+                          min_messages=2000, excluded_senders={'Can': 1200, 'Bora': 15})
             text = (root / 'r.md').read_text(encoding='utf-8')
-        self.assertIn('2.000 mesajın altında kalan 2 kişi rapora dahil edilmedi: Bora, Can', text)
+        self.assertIn('2.000 mesajın altında kalan 2 kişi rapora dahil edilmedi: Can (1.200), Bora (15)', text)
 
 if __name__ == '__main__':
     unittest.main()

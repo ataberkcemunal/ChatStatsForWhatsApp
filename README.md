@@ -79,7 +79,7 @@ A comma after the date and times without seconds (`[1.10.2026, 10:30]`) are also
 | `--end-date`, `-e` | Only include records up to this moment (inclusive). A date without a time covers that whole day | whole chat |
 | `--chat-type` | `auto`, `group` or `direct` | `auto` |
 | `--conversation-gap` | Hours of silence after which the next record starts a new conversation (e.g. `0.5`) | `1` |
-| `--min-messages N` | Only include people with at least N records in the period (after the date filter); the others are named under the people table | `1` (everyone) |
+| `--min-messages N` | Only include people with at least N records in the period (after the date filter); the others are named, with their message counts, under the people table | `1` (everyone) |
 | `--output`, `-o` | PDF path | `chat_stats.pdf` |
 | `--markdown-output` | Also write the report as Markdown (charts stay in the PDF) | off |
 | `--help` | Show all options | |
@@ -145,6 +145,7 @@ The call table differs: a direct chat shows answered and missed calls; a group s
 
 ### What is filtered out
 
+- Name variants of one person are counted together: the “~” WhatsApp puts before a name missing from the contacts and a note in brackets at the end (“Eren (Almanya)”) are dropped.
 - Records sent by **“Siz”** or **“Meta AI”**, except calls written as “Siz” (see Calls). Mentions of these names inside other people's messages are kept.
 - Recognised group and system notifications (a sender named exactly WhatsApp, Grup Bildirimi and the like; "Grup Lideri Ali" is a person), empty records, and timestamped lines without a sender. “Edited” markers are removed from the text.
 - Invisible formatting characters in names. A name written with a no-break space, a double space or differently encoded letters is the same name.

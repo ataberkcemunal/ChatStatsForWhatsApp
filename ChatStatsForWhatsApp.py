@@ -384,10 +384,18 @@ def has_media_placeholder(cleaned_text):
     return any(pattern in cleaned_text for pattern in MEDIA_PATTERNS_LOWER)
 
 
+def full_emoji(found):
+    """The emoji in its full form: some phones send "0⃣" or "❤" without the emoji
+    selector, which a PDF draws as a digit and a box or as a black text sign. The full
+    form ("0️⃣", "❤️") draws as an emoji and counts together with the same emoji."""
+    full = emoji.emojize(emoji.demojize(found))
+    return full if emoji.is_emoji(full) else found
+
+
 def get_message_stats(text, kind=whatsapp_chat.MESSAGE):
     cleaned_text = clean_message_lower(text)
     written = "" if kind != whatsapp_chat.MESSAGE else clean_media_placeholders(text)
-    emojis = [em["emoji"] for em in emoji.emoji_list(text)]
+    emojis = [full_emoji(em["emoji"]) for em in emoji.emoji_list(text)]
     # Links are shared, not typed: they count as links, not as letters or words.
     typed = " ".join(strip_links(written).split())
     links = shared_links(text)
@@ -966,7 +974,8 @@ def compute_stats(
     if excluded_senders:
         report.paragraph(
             f"{number(min_messages)} mesajın altında kalan {number(len(excluded_senders))} kişi "
-            f"rapora dahil edilmedi: {', '.join(excluded_senders)}",
+            f"rapora dahil edilmedi: "
+            + ", ".join(f"{name} ({number(count)})" for name, count in dict(excluded_senders).items()),
             "note",
         )
 
@@ -1624,9 +1633,13 @@ def main():
     # The threshold applies after the date filter; the chat type was decided on the whole file.
     # Calls are not messages; "Siz", who only ever appears on calls, keeps them.
     counts = df.loc[df["kind"] != whatsapp_chat.CALL, "user"].value_counts()
-    excluded_senders = sorted(counts[counts < args.min_messages].index)
+    # Most messages first, each with its count for the note.
+    excluded_senders = dict(sorted(
+        ((name, int(count)) for name, count in counts[counts < args.min_messages].items()),
+        key=lambda item: (-item[1], item[0]),
+    ))
     if excluded_senders:
-        df = df[~df["user"].isin(excluded_senders)]
+        df = df[~df["user"].isin(list(excluded_senders))]
         print(f"Left out {len(excluded_senders)} people with fewer than {args.min_messages} messages.")
     if (df["kind"] != whatsapp_chat.CALL).sum() == 0:
         print(f"Nobody has at least {args.min_messages} messages in this period.", file=sys.stderr)

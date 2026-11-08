@@ -91,6 +91,16 @@ class ReadChatTests(unittest.TestCase):
         # A person whose name holds such a word is still a person.
         self.assertEqual(classify('Grup Lideri Ali', 'Yarın buluşuyoruz'), MESSAGE)
 
+    def test_name_variants_of_one_person_are_merged(self):
+        chat = self.read(
+            '[1.10.2026 10:00:00] Eren Kırılmaz: a\n'
+            '[1.10.2026 10:01:00] Eren Kırılmaz (Almanya): b\n'
+            '[1.10.2026 10:02:00] ~ Eren Kırılmaz: c\n'
+            '[1.10.2026 10:03:00] (Ayşe): d\n'
+        )
+        self.assertEqual([record.sender for record in chat.records],
+                         ['Eren Kırılmaz', 'Eren Kırılmaz', 'Eren Kırılmaz', '(Ayşe)'])
+
     def test_record_kinds(self):
         chat = self.read(
             '[1.10.2026 10:00:00] Ayşe: \u200eBu mesaj silindi.\n'

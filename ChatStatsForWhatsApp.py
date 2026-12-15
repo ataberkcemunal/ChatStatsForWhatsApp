@@ -873,6 +873,74 @@ def conversation_stats(df, gap_hours=CONVERSATION_GAP_HOURS):
     }
 
 
+# A silence counts as a night's sleep when it is this long and covers the person's quiet time.
+# Shorter: a night without sleep; longer: the person did not write that day, so the last and
+# first message may not belong to one night.
+SLEEP_MIN_GAP_HOURS = 3
+SLEEP_MAX_GAP_HOURS = 20
+# Going to bed after this hour is a late night; waking after this one a late morning.
+SLEEP_LATE_BED_HOUR = 3
+SLEEP_LATE_WAKE_HOUR = 13
+# Up to this many people the sleep tables have a column each; more get a row each.
+SLEEP_TABLE_MAX_PEOPLE = 6
+
+
+def quiet_minute(times):
+    """The middle of the three hours a person writes least in, as minutes after midnight.
+
+    When several windows are equally quiet (often all empty), the middle of the longest run
+    of them is taken: someone silent from 02:00 to 10:00 gets 06:00.
+    """
+    counts = times.dt.hour.value_counts().reindex(range(24), fill_value=0).tolist()
+    windows = [counts[h] + counts[(h + 1) % 24] + counts[(h + 2) % 24] for h in range(24)]
+    quietest = [h for h in range(24) if windows[h] == min(windows)]
+    runs = []
+    for hour in quietest:
+        if runs and runs[-1][-1] + 1 == hour:
+            runs[-1].append(hour)
+        else:
+            runs.append([hour])
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][-1] == 23:
+        runs[0] = runs.pop() + runs[0]  # the run goes on past midnight
+    run = max(runs, key=len)
+    # Window h covers h:00 to h+3:00, so its middle is h:30 + 1 hour.
+    return (run[0] * 60 + (len(run) - 1) * 30 + 90) % (24 * 60)
+
+
+def sleep_nights(df, min_gap=SLEEP_MIN_GAP_HOURS, max_gap=SLEEP_MAX_GAP_HOURS):
+    """Each person's nights: the last message before the sleep and the first one after it.
+
+    The sleep is the silence that covers the person's quiet time. A night belongs to the day
+    12 hours before the middle of the sleep, so going to bed at 07:00 on Friday is Thursday
+    night. Returns a frame with the columns user, night (a date), bed and wake (timestamps).
+    """
+    rows = []
+    for user, times in df.groupby("user")["datetime"]:
+        times = times.sort_values()
+        quiet = pd.Timedelta(minutes=quiet_minute(times))
+        for before, after in zip(times.iloc[:-1], times.iloc[1:]):
+            gap = after - before
+            if not pd.Timedelta(hours=min_gap) <= gap <= pd.Timedelta(hours=max_gap):
+                continue
+            quiet_time = before.normalize() + quiet
+            if quiet_time < before:
+                quiet_time += pd.Timedelta(days=1)
+            if quiet_time <= after:
+                rows.append({"user": user, "night": (before + gap / 2 - pd.Timedelta(hours=12)).date(),
+                             "bed": before, "wake": after})
+    nights = pd.DataFrame(rows, columns=["user", "night", "bed", "wake"])
+    # Two silences can fall on one night only around odd hours; the longer one is the sleep.
+    nights = nights.assign(length=nights["wake"] - nights["bed"]).sort_values("length")
+    return nights.drop_duplicates(["user", "night"], keep="last").drop(columns="length").sort_values(
+        ["user", "night"]).reset_index(drop=True)
+
+
+def clock_time(minutes):
+    """Minutes after a midnight as a clock time: 1530 (the next day's 01:30) -> "01:30"."""
+    total = round(minutes) % (24 * 60)
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
 # Compute and print statistics
 def compute_stats(
     df, *, chat_type="auto", output_file="chat_stats.pdf", markdown_output=None, source_name=None,
@@ -1458,6 +1526,96 @@ def compute_stats(
         report.chart_block(
             "Saatlere göre",
             create_chart([f"{h:02d}" for h in range(24)], hours.values, kind="line"),
+        )
+
+    # Sleep: the silence around each person's quiet time, night by night.
+    nights = sleep_nights(df)
+    if not nights.empty:
+        # Minutes after the midnight that starts the night's day: no average wraps around midnight.
+        night_start = pd.to_datetime(nights["night"])
+        sleep = pd.DataFrame({
+            "user": nights["user"],
+            "day": night_start.dt.weekday,
+            "bed": (nights["bed"] - night_start).dt.total_seconds() / 60,
+            "wake": (nights["wake"] - night_start).dt.total_seconds() / 60,
+            "length": (nights["wake"] - nights["bed"]).dt.total_seconds() / 60,
+            "bed_at": nights["bed"],
+            "wake_at": nights["wake"],
+        })
+        sleepers = [user for user in sorted_users if user in set(sleep["user"])]
+        groups = {user: sleep[sleep["user"] == user] for user in sleepers}
+        groups["Ortalama"] = sleep
+
+        def bed_and_wake(frame):
+            if frame.empty:
+                return "–"
+            return f"{clock_time(frame['bed'].mean())} → {clock_time(frame['wake'].mean())}"
+
+        def quiet_length(frame):
+            return duration(round(frame["length"].mean()) * 60) if not frame.empty else "–"
+
+        day_names = list(DAY_NAMES.values())
+        for title, show in (("Yatış → kalkış", bed_and_wake), ("Sessiz süre", quiet_length)):
+            if len(sleepers) <= SLEEP_TABLE_MAX_PEOPLE:
+                # One row per night, read as "Monday night to Tuesday", one column per person.
+                report.table(
+                    ["Gece", *groups],
+                    [[f"{day_names[day]} → {day_names[(day + 1) % 7]}",
+                      *(show(frame[frame["day"] == day]) for frame in groups.values())] for day in range(7)],
+                    numeric=range(1, len(groups) + 1),
+                    title=title,
+                    total=["Ortalama", *(show(frame) for frame in groups.values())],
+                )
+            else:
+                # Too many people for a column each: one row per person instead.
+                report.table(
+                    ["Kişi", "Ort.", *(f"{DAY_SHORT[day]} → {DAY_SHORT[(day + 1) % 7]}" for day in range(7))],
+                    [[user, show(frame), *(show(frame[frame["day"] == day]) for day in range(7))]
+                     for user, frame in groups.items()],
+                    numeric=range(1, 9),
+                    title=title,
+                )
+        counted = sleep.groupby("user").size()
+        few = [user for user in sleepers if counted[user] < counted.max() / 2]
+        report.paragraph(
+            "Uyku, kişinin en az yazdığı saatleri kapsayan sessizlik sayılır: ondan önceki son mesaj yatış, "
+            "sonraki ilk mesaj kalkıştır. Sessiz süre aradaki yazılmayan süredir; gerçek uykudan uzundur. "
+            f"{SLEEP_MIN_GAP_HOURS} saatten kısa (uyunmayan geceler) ve {SLEEP_MAX_GAP_HOURS} saatten uzun "
+            "(hiç yazılmayan günler) sessizlikler sayılmaz. Gece, uykunun bittiği sabahtan önceki güne aittir: "
+            "Cuma 07:00'de yatmak Perşembe gecesidir."
+            + (" Az gecesi ölçülebildiği için ortalaması daha az güvenilir: "
+               + ", ".join(f"{user} ({number(counted[user])} gece)" for user in few) + "." if few else ""),
+            "note",
+        )
+
+        # Late nights and late mornings, each counted on its own, with the latest of each.
+        late_bed = sleep["bed"] > (24 + SLEEP_LATE_BED_HOUR) * 60
+        late_wake = sleep["wake"] > (24 + SLEEP_LATE_WAKE_HOUR) * 60
+
+        def late_cells(frame):
+            latest_bed = frame.loc[frame["bed"].idxmax()]
+            latest_wake = frame.loc[frame["wake"].idxmax()]
+            return [
+                number(late_bed[frame.index].sum()), number(late_wake[frame.index].sum()),
+                number((late_bed & late_wake)[frame.index].sum()),
+                f"{clock_time(latest_bed['bed'])} ({latest_bed['bed_at']:%d.%m})",
+                f"{clock_time(latest_wake['wake'])} ({latest_wake['wake_at']:%d.%m})",
+            ]
+
+        late_order = sorted(sleepers, key=lambda user: (-late_bed[groups[user].index].sum(),
+                                                        -late_wake[groups[user].index].sum()))
+        report.table(
+            ["Kişi", "Geç yatış", "Geç kalkış", "İkisi birden", "En geç yatış", "En geç kalkış"],
+            [[user, *late_cells(groups[user])] for user in late_order],
+            numeric=range(1, 6),
+            title="Geç yatış ve geç kalkış",
+            total=["Toplam", *late_cells(sleep)],
+        )
+        report.paragraph(
+            f"Geç yatış: {SLEEP_LATE_BED_HOUR:02d}:00'ten sonra yatılan gece; Geç kalkış: "
+            f"{SLEEP_LATE_WAKE_HOUR:02d}:00'den sonra kalkılan gün; İkisi birden: hem geç yatılıp hem geç "
+            "kalkılan gece. En geç yatış ve kalkış, tarihiyle.",
+            "note",
         )
     month_stats = df["month"].value_counts().sort_index()
     if len(month_stats) > 1:

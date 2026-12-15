@@ -10,10 +10,12 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
+import pandas as pd
+
 from ChatStatsForWhatsApp import (
     compute_stats, conversation_stats, day_streaks, distinctive_words, get_message_stats, monthly_shares,
     laughter_map, link_kind, link_sites, maximal_phrases, style_flags, main, parse_chat, parse_end_date,
-    positive_hours, call_details, duration,
+    positive_hours, call_details, duration, quiet_minute, sleep_nights, clock_time,
 )
 from whatsapp_chat import CALL, MESSAGE
 
@@ -230,6 +232,69 @@ class SenderExclusionTests(unittest.TestCase):
         self.assertEqual(conversation_stats(self.parse(
             '[1.10.2026 10:00:00] Ayşe: a\n[1.10.2026 10:59:00] Bora: b\n[1.10.2026 12:00:00] Ayşe: c\n'
         ))['conversations'], 2)
+
+    def test_quiet_minute_is_the_middle_of_the_longest_silence(self):
+        # Nothing from 02:00 to 10:00: the quiet windows start at 02 to 07, so the middle is 06:00.
+        times = pd.Series(pd.to_datetime([f'2026-10-01 {hour:02d}:00' for hour in [*range(10, 24), 0, 1]]))
+        self.assertEqual(quiet_minute(times), 6 * 60)
+        self.assertEqual(clock_time(1530), '01:30')
+
+    def test_sleep_tables(self):
+        # Thursday 1 October 2026. Ayşe goes to bed around midnight, Bora around 07:00.
+        df = self.parse(''.join(f'[{stamp}] {name}: m\n' for stamp, name in sorted([
+            *((stamp, 'Ayşe') for stamp in [
+                '1.10.2026 12:00:00', '1.10.2026 15:00:00', '1.10.2026 17:00:00', '1.10.2026 23:00:00',
+                '2.10.2026 08:00:00', '2.10.2026 14:00:00', '2.10.2026 17:00:00', '2.10.2026 20:00:00',
+                '3.10.2026 02:00:00', '3.10.2026 11:00:00',
+            ]),
+            *((stamp, 'Bora') for stamp in [
+                '1.10.2026 15:00:00', '1.10.2026 18:00:00', '1.10.2026 21:00:00', '2.10.2026 00:00:00',
+                '2.10.2026 03:00:00', '2.10.2026 06:30:00', '2.10.2026 14:30:00', '2.10.2026 17:00:00',
+                '2.10.2026 20:00:00', '2.10.2026 23:00:00', '3.10.2026 02:00:00', '3.10.2026 05:00:00',
+                '3.10.2026 07:00:00', '3.10.2026 15:00:00',
+            ]),
+        ], key=lambda item: pd.to_datetime(item[0], format='%d.%m.%Y %H:%M:%S'))))
+        nights = sleep_nights(df)
+        self.assertEqual(
+            [(user, str(night), f'{bed:%a %H:%M}', f'{wake:%a %H:%M}') for user, night, bed, wake
+             in nights.itertuples(index=False)],
+            [('Ayşe', '2026-10-01', 'Thu 23:00', 'Fri 08:00'), ('Ayşe', '2026-10-02', 'Sat 02:00', 'Sat 11:00'),
+             # Going to bed at 06:30 on Friday is Thursday night.
+             ('Bora', '2026-10-01', 'Fri 06:30', 'Fri 14:30'), ('Bora', '2026-10-02', 'Sat 07:00', 'Sat 15:00')],
+        )
+        # A silence over 20 hours is a day without messages, not a night.
+        self.assertTrue(sleep_nights(self.parse('[1.10.2026 22:00:00] C: a\n[2.10.2026 23:00:00] C: b\n')).empty)
+
+        def report(**limits):
+            with tempfile.TemporaryDirectory() as directory, patch('ChatStatsForWhatsApp.HTML'), \
+                    patch.multiple('ChatStatsForWhatsApp', **limits):
+                root = Path(directory)
+                self.assertTrue(compute_stats(df, output_file=root / 'r.pdf', markdown_output=root / 'r.md'))
+                return (root / 'r.md').read_text(encoding='utf-8')
+
+        text = report(SLEEP_TABLE_MAX_PEOPLE=6)
+        empty = ' | – | – | – |\n'
+        # One row per night, read from bed to waking up; averages go past midnight.
+        self.assertIn('**Yatış → kalkış**\n\n| Gece | Bora | Ayşe | Ortalama |\n|---|---:|---:|---:|\n'
+                      '| Pazartesi → Salı' + empty + '| Salı → Çarşamba' + empty + '| Çarşamba → Perşembe' + empty
+                      + '| Perşembe → Cuma | 06:30 → 14:30 | 23:00 → 08:00 | 02:45 → 11:15 |\n'
+                      '| Cuma → Cumartesi | 07:00 → 15:00 | 02:00 → 11:00 | 04:30 → 13:00 |\n'
+                      '| Cumartesi → Pazar' + empty + '| Pazar → Pazartesi' + empty
+                      + '| Ortalama | 06:45 → 14:45 | 00:30 → 09:30 | 03:38 → 12:08 |\n', text)
+        self.assertIn('| Perşembe → Cuma | 8 sa | 9 sa | 8 sa 30 dk |\n', text)
+        self.assertIn('| Ortalama | 8 sa | 9 sa | 8 sa 30 dk |\n', text)
+        self.assertNotIn('gece)', text)
+        self.assertIn('**Geç yatış ve geç kalkış**\n\n'
+                      '| Kişi | Geç yatış | Geç kalkış | İkisi birden | En geç yatış | En geç kalkış |\n'
+                      '|---|---:|---:|---:|---:|---:|\n'
+                      '| Bora | 2 | 2 | 2 | 07:00 (03.10) | 15:00 (03.10) |\n'
+                      '| Ayşe | 0 | 0 | 0 | 02:00 (03.10) | 11:00 (03.10) |\n'
+                      '| Toplam | 2 | 2 | 2 | 07:00 (03.10) | 15:00 (03.10) |\n', text)
+        # Too many people for a column each: a row each, with the nights as columns.
+        text = report(SLEEP_TABLE_MAX_PEOPLE=1)
+        self.assertIn('| Kişi | Ort. | Pzt → Sal | Sal → Çar | Çar → Per | Per → Cum | Cum → Cmt | Cmt → Paz '
+                      '| Paz → Pzt |\n', text)
+        self.assertIn('| Bora | 06:45 → 14:45 | – | – | – | 06:30 → 14:30 | 07:00 → 15:00 | – | – |\n', text)
 
     def test_conversation_gap_option(self):
         self.assertEqual(positive_hours('1,5'), 1.5)
@@ -658,7 +723,7 @@ class SenderExclusionTests(unittest.TestCase):
             root = Path(directory)
             compute_stats(df, output_file=root / 'r.pdf', markdown_output=root / 'r.md')
             text = (root / 'r.md').read_text(encoding='utf-8')
-        section = text[text.index('## Linkler'):]
+        section = text[text.index('## Linkler'):text.index('## Zaman')]
         self.assertIn('| Kişi | Link | 1. | 2. | 3. |\n|---|---:|---|---|---|\n'
                       '| Ayşe | 3 | YouTube 2 | Spotify 1 |  |\n'
                       '| Bora | 1 | X 1 |  |  |\n'

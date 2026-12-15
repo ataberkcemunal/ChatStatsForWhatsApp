@@ -879,7 +879,7 @@ def conversation_stats(df, gap_hours=CONVERSATION_GAP_HOURS):
 SLEEP_MIN_GAP_HOURS = 3
 SLEEP_MAX_GAP_HOURS = 20
 # Going to bed after this hour is a late night; waking after this one a late morning.
-SLEEP_LATE_BED_HOUR = 3
+SLEEP_LATE_BED_HOUR = 2
 SLEEP_LATE_WAKE_HOUR = 13
 # Up to this many people the sleep tables have a column each; more get a row each.
 SLEEP_TABLE_MAX_PEOPLE = 6
@@ -933,6 +933,15 @@ def sleep_nights(df, min_gap=SLEEP_MIN_GAP_HOURS, max_gap=SLEEP_MAX_GAP_HOURS):
     nights = nights.assign(length=nights["wake"] - nights["bed"]).sort_values("length")
     return nights.drop_duplicates(["user", "night"], keep="last").drop(columns="length").sort_values(
         ["user", "night"]).reset_index(drop=True)
+
+
+def after_hour(hour):
+    """A whole hour with the Turkish "from" ending that its spoken number takes: 2 -> "02:00'den"."""
+    last_word = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"][hour % 10] \
+        if hour % 10 else ["sıfır", "on", "yirmi"][hour // 10]
+    ending = {"üç": "ten", "dört": "ten", "beş": "ten", "altı": "dan", "dokuz": "dan", "on": "dan",
+              "yirmi": "den", "sıfır": "dan"}.get(last_word, "den")
+    return f"{hour:02d}:00'{ending}"
 
 
 def clock_time(minutes):
@@ -1588,33 +1597,36 @@ def compute_stats(
             "note",
         )
 
-        # Late nights and late mornings, each counted on its own, with the latest of each.
+        # Late mornings and late nights, each counted on its own, with the latest of each.
         late_bed = sleep["bed"] > (24 + SLEEP_LATE_BED_HOUR) * 60
         late_wake = sleep["wake"] > (24 + SLEEP_LATE_WAKE_HOUR) * 60
 
+        def late_share(late, frame):
+            return late[frame.index].mean()
+
         def late_cells(frame):
-            latest_bed = frame.loc[frame["bed"].idxmax()]
-            latest_wake = frame.loc[frame["wake"].idxmax()]
+            """The share of nights with a late morning and a late night, each with its count, then the latest."""
             return [
-                number(late_bed[frame.index].sum()), number(late_wake[frame.index].sum()),
-                number((late_bed & late_wake)[frame.index].sum()),
-                f"{clock_time(latest_bed['bed'])} ({latest_bed['bed_at']:%d.%m})",
-                f"{clock_time(latest_wake['wake'])} ({latest_wake['wake_at']:%d.%m})",
+                *(f"{percent(100 * late_share(late, frame))} ({number(late[frame.index].sum())})"
+                  for late in (late_wake, late_bed)),
+                clock_time(frame["wake"].max()), clock_time(frame["bed"].max()),
             ]
 
-        late_order = sorted(sleepers, key=lambda user: (-late_bed[groups[user].index].sum(),
-                                                        -late_wake[groups[user].index].sum()))
+        late_order = sorted(sleepers, key=lambda user: (-late_share(late_wake, groups[user]),
+                                                        -late_share(late_bed, groups[user])))
         report.table(
-            ["Kişi", "Geç yatış", "Geç kalkış", "İkisi birden", "En geç yatış", "En geç kalkış"],
+            ["Kişi", "Geç kalkış", "Geç yatış", "En geç kalkış", "En geç yatış"],
             [[user, *late_cells(groups[user])] for user in late_order],
-            numeric=range(1, 6),
-            title="Geç yatış ve geç kalkış",
+            numeric=range(1, 5),
+            title="Geç kalkış ve geç yatış",
+            bar_column=1,
+            bar_values=[late_share(late_wake, groups[user]) for user in late_order],
             total=["Toplam", *late_cells(sleep)],
         )
         report.paragraph(
-            f"Geç yatış: {SLEEP_LATE_BED_HOUR:02d}:00'ten sonra yatılan gece; Geç kalkış: "
-            f"{SLEEP_LATE_WAKE_HOUR:02d}:00'den sonra kalkılan gün; İkisi birden: hem geç yatılıp hem geç "
-            "kalkılan gece. En geç yatış ve kalkış, tarihiyle.",
+            f"Geç kalkış: {after_hour(SLEEP_LATE_WAKE_HOUR)} sonra kalkılan günlerin, Geç yatış: "
+            f"{after_hour(SLEEP_LATE_BED_HOUR)} sonra yatılan gecelerin ölçülen gecelere oranı; "
+            "parantez içinde sayısı.",
             "note",
         )
     month_stats = df["month"].value_counts().sort_index()

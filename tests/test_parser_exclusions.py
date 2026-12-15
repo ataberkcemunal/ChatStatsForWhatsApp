@@ -15,7 +15,7 @@ import pandas as pd
 from ChatStatsForWhatsApp import (
     compute_stats, conversation_stats, day_streaks, distinctive_words, get_message_stats, monthly_shares,
     laughter_map, link_kind, link_sites, maximal_phrases, style_flags, main, parse_chat, parse_end_date,
-    positive_hours, call_details, duration, quiet_minute, sleep_nights, clock_time,
+    positive_hours, call_details, duration, quiet_minute, sleep_nights, clock_time, after_hour,
 )
 from whatsapp_chat import CALL, MESSAGE
 
@@ -238,6 +238,9 @@ class SenderExclusionTests(unittest.TestCase):
         times = pd.Series(pd.to_datetime([f'2026-10-01 {hour:02d}:00' for hour in [*range(10, 24), 0, 1]]))
         self.assertEqual(quiet_minute(times), 6 * 60)
         self.assertEqual(clock_time(1530), '01:30')
+        self.assertEqual([after_hour(hour) for hour in (0, 2, 3, 6, 10, 13, 20, 23)],
+                         ["00:00'dan", "02:00'den", "03:00'ten", "06:00'dan", "10:00'dan", "13:00'ten",
+                          "20:00'den", "23:00'ten"])
 
     def test_sleep_tables(self):
         # Thursday 1 October 2026. Ayşe goes to bed around midnight, Bora around 07:00.
@@ -284,12 +287,12 @@ class SenderExclusionTests(unittest.TestCase):
         self.assertIn('| Perşembe → Cuma | 8 sa | 9 sa | 8 sa 30 dk |\n', text)
         self.assertIn('| Ortalama | 8 sa | 9 sa | 8 sa 30 dk |\n', text)
         self.assertNotIn('gece)', text)
-        self.assertIn('**Geç yatış ve geç kalkış**\n\n'
-                      '| Kişi | Geç yatış | Geç kalkış | İkisi birden | En geç yatış | En geç kalkış |\n'
-                      '|---|---:|---:|---:|---:|---:|\n'
-                      '| Bora | 2 | 2 | 2 | 07:00 (03.10) | 15:00 (03.10) |\n'
-                      '| Ayşe | 0 | 0 | 0 | 02:00 (03.10) | 11:00 (03.10) |\n'
-                      '| Toplam | 2 | 2 | 2 | 07:00 (03.10) | 15:00 (03.10) |\n', text)
+        self.assertIn('**Geç kalkış ve geç yatış**\n\n'
+                      '| Kişi | Geç kalkış | Geç yatış | En geç kalkış | En geç yatış |\n'
+                      '|---|---:|---:|---:|---:|\n'
+                      '| Bora | %100,0 (2) | %100,0 (2) | 15:00 | 07:00 |\n'
+                      '| Ayşe | %0,0 (0) | %0,0 (0) | 11:00 | 02:00 |\n'
+                      '| Toplam | %50,0 (2) | %50,0 (2) | 15:00 | 07:00 |\n', text)
         # Too many people for a column each: a row each, with the nights as columns.
         text = report(SLEEP_TABLE_MAX_PEOPLE=1)
         self.assertIn('| Kişi | Ort. | Pzt → Sal | Sal → Çar | Çar → Per | Per → Cum | Cum → Cmt | Cmt → Paz '
